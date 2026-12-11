@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Dreadfall: The Shattered Crown",
+  "short_name": "Dreadfall",
+  "description": "Explore Crownvale, battle creatures, and uncover the Dreadfall mystery.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#111a24",
+  "theme_color": "#111a24",
+  "icons": [
+    { "src": "app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
