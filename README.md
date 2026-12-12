@@ -2,6 +2,8 @@
 
 A free, single-player fantasy action RPG built for touch screens and desktop browsers. Explore a continuous **72 × 72-tile realm** with Crownvale, the Sunward Market, the Adventurers' Guild, Mireborn Docks, Whisperwood, and three dungeons. Set a waypoint from the atlas and travel there on foot; dungeon gates are reached in the world.
 
+The hero is a plain, faceless stick figure carrying a sword. Creatures use monster stick-figure silhouettes with distinct horns, glowing eyes, and shapes. Dungeons are expanded **28 × 22-tile** halls with distinct crypt, flooded-cave, and keep details.
+
 ## Play
 
 Serve this folder over HTTP, then open the local address in a browser. For example:

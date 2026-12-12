@@ -65,6 +65,11 @@
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const rand = (min, max) => min + Math.random() * (max - min);
   const renderScale = () => game.cellX / (960 / 28);
+  const dungeonKinds = new Set(["crypt", "cave", "keep"]);
+  const roomBounds = (kind = zoneData[game.zone].kind) => ({
+    width: dungeonKinds.has(kind) ? 28 : 14,
+    height: dungeonKinds.has(kind) ? 22 : 14,
+  });
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
@@ -81,8 +86,8 @@
   resize();
 
   function project(x, y, z = 0) {
-    const cx = game.zone === "world" ? game.player?.x ?? 38 : 6.7;
-    const cy = game.zone === "world" ? game.player?.y ?? 44 : 7;
+    const cx = game.player?.x ?? 38;
+    const cy = game.player?.y ?? 44;
     return {
       x: game.width / 2 + ((x - cx) - (y - cy)) * game.cellX,
       y: game.height / 2 + ((x - cx) + (y - cy)) * game.cellY - z,
@@ -108,21 +113,25 @@
     if (game.zone === "world") game.worldReturn = { x: game.player.x, y: game.player.y };
     game.zone = id;
     const zone = zoneData[id];
-    game.player.x = 6.7;
-    game.player.y = 10.1;
+    const bounds = roomBounds(zone.kind);
+    game.player.x = bounds.width / 2;
+    game.player.y = bounds.height - 4;
     game.target = null;
     game.player.facing = { x: 0, y: -1 };
+    const enemySpots = dungeonKinds.has(zone.kind)
+      ? [[5,5],[22,5],[6,12],[21,12],[12,7],[16,5]]
+      : [[3.4,3.2],[6.6,3.2],[9.8,3.2],[3.4,5.6],[6.6,5.6],[9.8,5.6]];
     game.enemies = zone.enemies.map((type, i) => ({
       ...enemySpecs[type], type, hpNow: enemySpecs[type].hp,
-      x: 3.4 + (i % 3) * 3.2 + rand(-.45, .45),
-      y: 3.2 + Math.floor(i / 3) * 2.4 + rand(-.35, .35),
+      x: enemySpots[i % enemySpots.length][0] + rand(-.45, .45),
+      y: enemySpots[i % enemySpots.length][1] + rand(-.35, .35),
       maxHp: enemySpecs[type].hp, attack: rand(.2, 1.2), hit: 0, flash: 0, phase: rand(0, 8),
     }));
     game.projectiles = [];
     game.loot = [];
     game.chestOpen = false;
     game.props = makeProps(zone.kind);
-    game.props.push({ type: "portal", action: "exit", x: 1.4, y: 10.8 });
+    game.props.push({ type: "portal", action: "exit", x: bounds.width / 2, y: bounds.height - 1.5, label: "RETURN TO THE REALM" });
     updateHud();
     if (welcome) toast(`Entered ${places.find(p => p.id === id)?.name || "the dungeon"}`);
     $("#atlas").classList.add("hidden");
@@ -152,6 +161,36 @@
           y: i % 4 === 0 ? 32 + Math.floor(i / 3) * 2 : 4 + (i * 31 % 65),
         })),
       ];
+    }
+    if (dungeonKinds.has(kind)) {
+      const bounds = roomBounds(kind);
+      const props = [
+        { type: "torch", x: 2, y: 3 }, { type: "torch", x: bounds.width - 2, y: 3 },
+        { type: "torch", x: 2, y: bounds.height - 3 }, { type: "torch", x: bounds.width - 2, y: bounds.height - 3 },
+        { type: "torch", x: bounds.width / 2, y: 2 },
+        { type: "chest", x: bounds.width - 4, y: 4 },
+        { type: "bones", x: 4, y: 8 }, { type: "bones", x: bounds.width - 5, y: 10 },
+        { type: "rubble", x: 7, y: 4 }, { type: "rubble", x: bounds.width - 7, y: bounds.height - 6 },
+      ];
+      if (kind === "cave") {
+        props.push(
+          { type: "water", x: 6, y: 5 }, { type: "water", x: 7, y: 5 }, { type: "water", x: 8, y: 5 },
+          { type: "water", x: 20, y: 14 }, { type: "water", x: 21, y: 14 }, { type: "water", x: 22, y: 14 },
+          { type: "pillar", x: 11, y: 8 }, { type: "pillar", x: 18, y: 10 },
+        );
+      } else {
+        props.push(
+          { type: "pillar", x: 7, y: 6 }, { type: "pillar", x: 21, y: 6 },
+          { type: "pillar", x: 7, y: 15 }, { type: "pillar", x: 21, y: 15 },
+          { type: "rune", x: 14, y: 10 }, { type: "rune", x: 14, y: 5 },
+          { type: "brazier", x: 10, y: 11 }, { type: "brazier", x: 18, y: 11 },
+          { type: "statue", x: 14, y: 3 },
+        );
+      }
+      if (kind === "keep") {
+        props.push({ type: "rune", x: 10, y: 7 }, { type: "rune", x: 18, y: 7 }, { type: "chest", x: 14, y: 4 });
+      }
+      return props;
     }
     const common = [
       { type: "torch", x: 1.3, y: 2.2 }, { type: "torch", x: 12.6, y: 3.1 },
@@ -499,9 +538,9 @@
         const dx = (screenX + screenY / .52) / 2;
         const dy = (screenY / .52 - screenX) / 2;
         const speed = (game.zone === "world" ? 5.2 : 3.25) * dt;
-        const edge = game.zone === "world" ? 70 : 13;
-        p.x = clamp(p.x + dx * speed, .5, edge);
-        p.y = clamp(p.y + dy * speed, .5, edge);
+          const bounds = game.zone === "world" ? { width: 72, height: 72 } : roomBounds();
+          p.x = clamp(p.x + dx * speed, .75, bounds.width - .75);
+          p.y = clamp(p.y + dy * speed, .75, bounds.height - .75);
         p.facing = { x: dx, y: dy };
         if (game.target && Math.hypot(p.x - game.target.x, p.y - game.target.y) < 2.4) {
           toast(`You've reached ${game.target.name}.`);
@@ -596,29 +635,84 @@
       ctx.fillStyle = glow; ctx.fillRect(0, 0, game.width, game.height);
       return;
     }
-    for (let y = -1; y < 15; y++) {
-      for (let x = -1; x < 15; x++) {
+    const bounds = roomBounds(zone.kind);
+    const radius = Math.ceil((game.width / (2 * game.cellX) + game.height / (2 * game.cellY)) / 2) + 2;
+    const x0 = Math.max(0, Math.floor(game.player.x - radius));
+    const x1 = Math.min(bounds.width, Math.ceil(game.player.x + radius));
+    const y0 = Math.max(0, Math.floor(game.player.y - radius));
+    const y1 = Math.min(bounds.height, Math.ceil(game.player.y + radius));
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
         const p = project(x, y);
         const tw = game.cellX, th = game.cellY;
         if (p.x < -tw || p.x > game.width + tw || p.y < -th || p.y > game.height + th) continue;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + tw, p.y + th); ctx.lineTo(p.x, p.y + th * 2); ctx.lineTo(p.x - tw, p.y + th); ctx.closePath();
-        const variation = ((x * 17 + y * 31 + (x * y)) % 5 + 5) % 5;
+        const variation = ((x * 17 + y * 31 + (x * y)) % 7 + 7) % 7;
         ctx.fillStyle = variation === 0 ? zone.stone : zone.floor;
         ctx.fill();
-        ctx.strokeStyle = "#141a1d33"; ctx.lineWidth = .7; ctx.stroke();
-        if (variation === 2 || variation === 4) {
+        ctx.strokeStyle = dungeonKinds.has(zone.kind) ? "#17171b70" : "#141a1d33";
+        ctx.lineWidth = dungeonKinds.has(zone.kind) ? 1 : .7;
+        ctx.stroke();
+        if (dungeonKinds.has(zone.kind)) {
+          ctx.beginPath();
+          ctx.moveTo(p.x - tw * .58, p.y + th * .55);
+          ctx.lineTo(p.x - tw * .16, p.y + th * .78);
+          ctx.lineTo(p.x - tw * .1, p.y + th * 1.12);
+          ctx.strokeStyle = variation === 3 ? "#e5d6b329" : "#17171b55";
+          ctx.lineWidth = variation === 3 ? 1.2 : .8;
+          ctx.stroke();
+          if (variation === 1) {
+            ctx.fillStyle = "#e9dbc015";
+            ctx.beginPath(); ctx.arc(p.x + tw*.27, p.y + th*1.1, 1.8, 0, Math.PI*2); ctx.fill();
+          }
+        } else if (variation === 2 || variation === 4) {
           ctx.beginPath(); ctx.moveTo(p.x - tw * .55, p.y + th); ctx.lineTo(p.x, p.y + th * 1.14);
           ctx.strokeStyle = "#e7d2a411"; ctx.lineWidth = 1; ctx.stroke();
         }
       }
     }
     drawWalls(zone);
+    if (dungeonKinds.has(zone.kind)) drawDungeonFloor(zone);
     if (zone.kind === "water") drawWaterEdges();
     if (zone.kind === "forest") drawGroundLeaves();
     if (zone.kind === "town" || zone.kind === "guild" || zone.kind === "market") {
       drawCarpet();
       if (zone.kind === "town") drawGate();
+    }
+
+    function drawDungeonFloor(zone) {
+      const room = roomBounds(zone.kind);
+      const trimColor = zone.kind === "keep" ? "#8f6e45" : zone.kind === "cave" ? "#56868a" : "#a06443";
+      const border = [[1,1],[room.width-1,1],[room.width-1,room.height-1],[1,room.height-1]];
+      ctx.beginPath();
+      border.forEach(([x,y], i) => { const p=project(x,y); if (!i) ctx.moveTo(p.x,p.y); else ctx.lineTo(p.x,p.y); });
+      ctx.closePath();
+      ctx.strokeStyle = `${trimColor}99`; ctx.lineWidth = Math.max(2, game.cellX*.12); ctx.stroke();
+      if (zone.kind === "crypt" || zone.kind === "keep") {
+        const points = [[room.width*.34, room.height*.22],[room.width*.66, room.height*.22],[room.width*.66, room.height*.7],[room.width*.34, room.height*.7]];
+        ctx.beginPath();
+        points.forEach(([x,y],i) => { const p=project(x,y); if(!i)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y); });
+        ctx.closePath(); ctx.fillStyle = zone.kind === "keep" ? "#6f303c" : "#713b35";
+        ctx.fill(); ctx.strokeStyle="#d0a45f"; ctx.lineWidth=2; ctx.stroke();
+        for (let i=0;i<9;i++) {
+          const p=project(room.width*.38+i*room.width*.03, room.height*.47);
+          ctx.fillStyle="#e0c486"; ctx.font=`${Math.max(8,game.cellX*.28)}px Georgia`; ctx.textAlign="center";
+          ctx.fillText(i%2?"✧":"◇",p.x,p.y);
+        }
+      } else {
+        for (let i=0;i<5;i++) {
+          const x=4+i*4.8, y=8+(i%2)*3;
+          const a=project(x,y), b=project(x+2.2,y), c=project(x+2.2,y+1.5), d=project(x,y+1.5);
+          ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath();
+          ctx.fillStyle="#18343b8c";ctx.fill();ctx.strokeStyle="#7bc4c177";ctx.lineWidth=1;ctx.stroke();
+          ctx.beginPath();ctx.moveTo(a.x+game.cellX*.25,a.y+game.cellY);ctx.lineTo(b.x-game.cellX*.2,b.y+game.cellY);
+          ctx.strokeStyle="#b1ece455";ctx.lineWidth=1.5;ctx.stroke();
+        }
+      }
+      const vignette=ctx.createRadialGradient(game.width*.5,game.height*.48,game.width*.12,game.width*.5,game.height*.48,game.width*.66);
+      vignette.addColorStop(0,"#080b1000");vignette.addColorStop(1,zone.kind==="cave"?"#06151b88":"#09091082");
+      ctx.fillStyle=vignette;ctx.fillRect(0,0,game.width,game.height);
     }
     const glow = ctx.createRadialGradient(game.width * .48, game.height * .45, 10, game.width * .48, game.height * .45, game.width * .43);
     glow.addColorStop(0, "transparent"); glow.addColorStop(1, "#07101660");
@@ -691,21 +785,29 @@
   }
 
   function drawWalls(zone) {
-    const points = [[-1,-1],[14,-1],[14,14],[-1,14]];
+    const room = roomBounds(zone.kind);
+    const points = [[0,0],[room.width,0],[room.width,room.height],[0,room.height]];
     ctx.beginPath();
     points.forEach(([x, y], i) => { const p = project(x, y); if (!i) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
-    ctx.closePath(); ctx.strokeStyle = zone.stone; ctx.lineWidth = 13; ctx.stroke();
-    ctx.strokeStyle = "#d4c19b2a"; ctx.lineWidth = 2; ctx.stroke();
-    for (let i = 0; i < 15; i++) {
-      const a = project(i, -1), b = project(i, 14), c = project(-1, i), d = project(14, i);
-      [a, b, c, d].forEach((p, index) => {
+    ctx.closePath(); ctx.strokeStyle = zone.stone; ctx.lineWidth = dungeonKinds.has(zone.kind) ? game.cellX * 1.2 : 13; ctx.stroke();
+    ctx.strokeStyle = "#d4c19b55"; ctx.lineWidth = dungeonKinds.has(zone.kind) ? game.cellX * .12 : 2; ctx.stroke();
+    for (let i = 0; i <= Math.max(room.width, room.height); i++) {
+      const edgePoints = [];
+      if (i <= room.width) edgePoints.push(project(i, 0), project(i, room.height));
+      if (i <= room.height) edgePoints.push(project(0, i), project(room.width, i));
+      edgePoints.forEach(p => {
         if (p.x < -30 || p.x > game.width + 30 || p.y < -30 || p.y > game.height + 30) return;
-        ctx.fillStyle = (i % 2 ? "#716d64" : "#817b6e");
-        ctx.fillRect(p.x - 6, p.y - 6, 12, 12);
-        ctx.fillStyle = "#d7c6a3"; ctx.fillRect(p.x - 6, p.y - 6, 12, 2);
+        const block = dungeonKinds.has(zone.kind) ? game.cellX * .28 : 12;
+        ctx.fillStyle = i % 2 ? "#716d64" : "#817b6e";
+        ctx.fillRect(p.x - block/2, p.y - block/2, block, block);
+        ctx.fillStyle = "#d7c6a3"; ctx.fillRect(p.x - block/2, p.y - block/2, block, Math.max(2,block*.16));
+        if (dungeonKinds.has(zone.kind)) {
+          ctx.strokeStyle="#37343a";ctx.lineWidth=1;
+          ctx.strokeRect(p.x - block/2,p.y - block/2,block,block);
+        }
       });
     }
-    for (const [x, y] of [[0,0],[13,0],[0,13],[13,13]]) {
+    for (const [x, y] of [[0,0],[room.width,0],[0,room.height],[room.width,room.height]]) {
       const p = project(x, y);
       if (p.x < -35 || p.x > game.width + 35 || p.y < -35 || p.y > game.height + 35) continue;
       ctx.fillStyle = "#242b2c"; ctx.fillRect(p.x - 11, p.y - 18, 22, 30);
@@ -787,10 +889,20 @@
       ctx.fillStyle = "#d1c5a5"; ctx.fillRect(-3,-48,6,19);
     } else if (prop.type === "npc") {
       const mire = prop.role === "docks" || game.zone === "docks";
-      ctx.fillStyle = "#15191b"; ctx.beginPath(); ctx.ellipse(0,0,10,4,0,0,Math.PI*2); ctx.fill();
-      ctx.fillStyle = mire ? "#438e89" : "#bf9a69"; ctx.fillRect(-7,-23,14,20);
-      ctx.fillStyle = mire ? "#8abeb3" : "#e2bd82"; ctx.beginPath(); ctx.arc(0,-29,7,0,Math.PI*2); ctx.fill();
-      ctx.fillStyle = mire ? "#d28e4b" : "#725341"; ctx.fillRect(-8,-36,16,5);
+      ctx.lineCap="round"; ctx.lineJoin="round";
+      ctx.strokeStyle="#252729"; ctx.lineWidth=7;
+      ctx.beginPath();ctx.moveTo(-2,-21);ctx.lineTo(-2,-10);ctx.moveTo(-2,-10);ctx.lineTo(-8,-1);ctx.moveTo(-2,-10);ctx.lineTo(5,-1);ctx.moveTo(-2,-19);ctx.lineTo(-9,-12);ctx.moveTo(-2,-19);ctx.lineTo(7,-13);ctx.stroke();
+      ctx.strokeStyle=mire?"#58a8a0":"#d4b98c";ctx.lineWidth=3.5;ctx.stroke();
+      ctx.fillStyle=mire?"#6faca2":"#d5a77e";ctx.beginPath();ctx.arc(0,-29,7,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle="#292a2b";ctx.lineWidth=2;ctx.stroke();
+      ctx.fillStyle=mire?"#377d78":"#a98e6c";ctx.beginPath();ctx.moveTo(-8,-24);ctx.lineTo(7,-24);ctx.lineTo(9,-12);ctx.lineTo(2,-9);ctx.lineTo(-8,-12);ctx.closePath();ctx.fill();
+      if (mire) {
+        ctx.fillStyle="#62c6bd";ctx.beginPath();ctx.moveTo(-7,-32);ctx.lineTo(-14,-38);ctx.lineTo(-10,-28);ctx.closePath();ctx.fill();
+        ctx.beginPath();ctx.moveTo(7,-32);ctx.lineTo(14,-38);ctx.lineTo(10,-28);ctx.closePath();ctx.fill();
+      } else {
+        ctx.fillStyle="#735138";ctx.beginPath();ctx.ellipse(0,-35,9,3,0,Math.PI,Math.PI*2);ctx.fill();
+        ctx.fillStyle="#e2bb70";ctx.fillRect(-9,-33,18,2);
+      }
       ctx.fillStyle = "#ead28f"; ctx.font = "bold 8px sans-serif"; ctx.textAlign = "center";
       ctx.fillText(prop.label || (mire ? "TAVI" : "VILLAGER"), 0, -42);
     } else if (prop.type === "tree") {
@@ -815,13 +927,33 @@
       ctx.beginPath(); ctx.ellipse(0,-8,12,20,0,0,Math.PI*2); ctx.fill();
       ctx.shadowBlur = 0; ctx.fillStyle = "#f4dda3"; ctx.font = "bold 7px sans-serif"; ctx.textAlign="center";
       ctx.fillText(prop.label || "EXIT", 0, -37);
+    } else if (prop.type === "bones") {
+      ctx.strokeStyle="#d6ccb3";ctx.lineWidth=3;ctx.lineCap="round";
+      for (let i=0;i<3;i++) {
+        const x=-12+i*10,y=-3-(i%2)*5;
+        ctx.beginPath();ctx.moveTo(x-3,y-2);ctx.lineTo(x+6,y+2);ctx.moveTo(x+1,y-4);ctx.lineTo(x+5,y+5);ctx.stroke();
+        ctx.fillStyle="#d8ceb6";ctx.beginPath();ctx.arc(x-4,y-2,2,0,Math.PI*2);ctx.arc(x+7,y+2,2,0,Math.PI*2);ctx.fill();
+      }
+    } else if (prop.type === "rune") {
+      const pulse=1+Math.sin(performance.now()/400+prop.x)*.1;
+      ctx.strokeStyle="#81d6d4bb";ctx.lineWidth=2;
+      ctx.beginPath();ctx.ellipse(0,-2,16*pulse,7*pulse,0,0,Math.PI*2);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(0,-9);ctx.lineTo(0,5);ctx.moveTo(-8,-2);ctx.lineTo(7,-2);ctx.moveTo(-5,-6);ctx.lineTo(5,3);ctx.moveTo(5,-6);ctx.lineTo(-5,3);ctx.stroke();
+      ctx.fillStyle="#adffff";ctx.shadowColor="#75e8ed";ctx.shadowBlur=12;ctx.beginPath();ctx.arc(0,-2,2.5,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+    } else if (prop.type === "brazier") {
+      ctx.fillStyle="#413b38";ctx.fillRect(-4,-9,8,10);
+      ctx.fillStyle="#95826c";ctx.fillRect(-9,-12,18,4);
+      ctx.fillStyle="#d98b42";ctx.beginPath();ctx.ellipse(0,-16,5,8,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="#fff0a0";ctx.beginPath();ctx.ellipse(0,-17,2,5,0,0,Math.PI*2);ctx.fill();
+      const glow=ctx.createRadialGradient(0,-16,1,0,-16,48);glow.addColorStop(0,"#ff9b392c");glow.addColorStop(1,"#ff9b3900");
+      ctx.fillStyle=glow;ctx.beginPath();ctx.arc(0,-16,48,0,Math.PI*2);ctx.fill();
     }
     ctx.restore();
   }
 
   function drawPlayer(player) {
     const p = project(player.x, player.y);
-    const s = renderScale() * .9;
+    const s = renderScale() * .55;
     const bob = Math.sin(performance.now() / 170) * .8;
     ctx.save(); ctx.translate(p.x, p.y); ctx.scale(s, s);
     if (player.hit > 0) ctx.globalAlpha = .5 + Math.sin(performance.now() / 30) * .3;
@@ -857,35 +989,85 @@
     ctx.fillStyle = "#10141699"; ctx.beginPath(); ctx.ellipse(0,0,enemy.size,6,0,0,Math.PI*2); ctx.fill();
     const scale = enemy.size / 16;
     ctx.scale(scale, scale);
-    if (enemy.type === "wisp") {
-      ctx.shadowColor = enemy.color; ctx.shadowBlur = 16;
-      ctx.fillStyle = enemy.color; ctx.beginPath(); ctx.arc(0,-20+bob,11,0,Math.PI*2); ctx.fill();
-      ctx.fillStyle = "#e9ffff"; ctx.beginPath(); ctx.arc(-3,-22+bob,2,0,Math.PI*2); ctx.arc(4,-22+bob,2,0,Math.PI*2); ctx.fill();
-    } else if (enemy.type === "crab") {
-      ctx.fillStyle = enemy.color; ctx.beginPath(); ctx.ellipse(0,-13+bob,17,11,0,0,Math.PI*2); ctx.fill();
-      ctx.strokeStyle = "#623d34"; ctx.lineWidth = 3;
-      for (let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(-10+i*8,-7);ctx.lineTo(-15+i*8,0);ctx.moveTo(-10+i*8,-7);ctx.lineTo(-15+i*8,-15);ctx.stroke();}
-      ctx.fillStyle = "#f0e2c1"; ctx.beginPath(); ctx.arc(-5,-20,2,0,Math.PI*2); ctx.arc(5,-20,2,0,Math.PI*2); ctx.fill();
-    } else if (enemy.type === "wolf") {
-      ctx.fillStyle = enemy.color; ctx.beginPath(); ctx.ellipse(0,-12+bob,16,10,-.1,0,Math.PI*2); ctx.fill();
-      ctx.beginPath(); ctx.arc(11,-20+bob,8,0,Math.PI*2); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(6,-26+bob); ctx.lineTo(7,-37+bob); ctx.lineTo(13,-26+bob); ctx.fill();
-      ctx.fillStyle = "#d9b16c"; ctx.beginPath(); ctx.arc(14,-21+bob,2,0,Math.PI*2); ctx.fill();
-    } else if (enemy.type === "skeleton") {
-      ctx.fillStyle = "#c9c2aa"; ctx.fillRect(-10,-23+bob,20,17);
-      ctx.fillStyle = "#e5dec7"; ctx.beginPath(); ctx.arc(0,-31+bob,9,0,Math.PI*2); ctx.fill();
-      ctx.fillStyle = "#272a2b"; ctx.beginPath(); ctx.arc(-3,-32+bob,2,0,Math.PI*2); ctx.arc(4,-32+bob,2,0,Math.PI*2); ctx.fill();
-      ctx.strokeStyle = "#eee4ca"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-7,-21); ctx.lineTo(7,-21); ctx.moveTo(-6,-17); ctx.lineTo(6,-17); ctx.stroke();
-    } else {
-      ctx.fillStyle = enemy.color; ctx.fillRect(-11,-26+bob,22,24);
-      ctx.fillStyle = "#bc8e65"; ctx.beginPath(); ctx.arc(0,-33+bob,11,0,Math.PI*2); ctx.fill();
-      ctx.fillStyle = enemy.type === "dreadwarden" ? "#30243d" : "#754b35";
-      ctx.beginPath(); ctx.moveTo(-13,-36+bob); ctx.lineTo(-8,-47+bob); ctx.lineTo(-3,-37+bob); ctx.lineTo(2,-48+bob); ctx.lineTo(8,-36+bob); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = enemy.type === "dreadwarden" ? "#d87dff" : "#fc5545";
-      ctx.beginPath(); ctx.arc(-4,-33+bob,2,0,Math.PI*2); ctx.arc(4,-33+bob,2,0,Math.PI*2); ctx.fill();
-      ctx.fillStyle = "#4f4a42"; ctx.fillRect(-10,-5,8,6); ctx.fillRect(3,-5,8,6);
-      ctx.fillStyle = "#d2b579"; ctx.fillRect(-14,-24+bob,4,10); ctx.fillRect(10,-24+bob,4,10);
+    ctx.lineCap="round"; ctx.lineJoin="round";
+    const ink="#1d2525";
+    const outline=(points,width=7)=>{
+      ctx.strokeStyle=ink;ctx.lineWidth=width+3;ctx.beginPath();
+      points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();
+    };
+    const limb=(points,color,width=4)=>{
+      outline(points,width);
+      ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();
+      points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();
+    };
+    const ghost=enemy.type==="wisp";
+    const bone=enemy.type==="skeleton";
+    const monsterColor=bone?"#ddd6bc":ghost?"#93e7e8":enemy.color;
+    const headColor=bone?"#e1dac6":ghost?"#b6f6ed":enemy.type==="dreadwarden"?"#92549f":enemy.color;
+    const yBob=ghost?bob*1.5:bob*.55;
+    if (ghost) { ctx.shadowColor="#75e8ed";ctx.shadowBlur=17; }
+
+    // Every creature uses the same readable stick-limbed silhouette.
+    const leftFoot=[-11,0], rightFoot=[11,0], leftKnee=[-8,-10], rightKnee=[8,-10];
+    limb([leftFoot,leftKnee,[-4,-17]], bone?"#e3dcc7":"#51483c", 4);
+    limb([rightFoot,rightKnee,[5,-17]], bone?"#e3dcc7":"#51483c", 4);
+    limb([[-4,-17],[0,-19],[5,-17]],monsterColor,4.5);
+    limb([[-2,-33],[-1,-23],[0,-19]],monsterColor,5);
+    const leftHand=[-14,-25], rightHand=[14,-25];
+    limb([[-3,-31],[-9,-28],leftHand],monsterColor,4);
+    limb([[2,-31],[9,-28],rightHand],monsterColor,4);
+    ctx.fillStyle=ghost?"#bbffff":monsterColor;
+    for (const [x,y] of [leftFoot,rightFoot,leftHand,rightHand]) {ctx.beginPath();ctx.arc(x,y,3.2,0,Math.PI*2);ctx.fill();}
+
+    if (enemy.boss) {
+      ctx.fillStyle=enemy.type==="dreadwarden"?"#542f65":"#8a6038";
+      ctx.beginPath();ctx.moveTo(-9,-32);ctx.lineTo(-8,-18);ctx.lineTo(0,-16);ctx.lineTo(10,-21);ctx.lineTo(8,-33);ctx.closePath();ctx.fill();
+      ctx.strokeStyle=enemy.type==="dreadwarden"?"#e5aaff":"#ecc97a";ctx.lineWidth=1.5;ctx.stroke();
+      ctx.fillStyle="#e0be72";ctx.beginPath();ctx.moveTo(-9,-32);ctx.lineTo(-4,-28);ctx.lineTo(0,-32);ctx.lineTo(4,-28);ctx.lineTo(9,-32);ctx.strokeStyle="#ffe5a0";ctx.lineWidth=1.5;ctx.stroke();
+    } else if (!ghost && !bone) {
+      ctx.fillStyle=enemy.type==="crab"?"#a64f3c":enemy.type==="wolf"?"#59626a":enemy.type==="thornling"?"#647747":"#654832";
+      ctx.beginPath();ctx.moveTo(-6,-32);ctx.lineTo(6,-32);ctx.lineTo(8,-20);ctx.lineTo(0,-18);ctx.lineTo(-8,-21);ctx.closePath();ctx.fill();
+      ctx.strokeStyle=enemy.color;ctx.lineWidth=1.5;ctx.stroke();
+      if (enemy.type==="skeleton") {
+        ctx.strokeStyle="#f1e6cd";ctx.lineWidth=1.3;
+        for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(-5+i*3,-27);ctx.lineTo(-5+i*3,-21);ctx.stroke();}
+      } else {
+        ctx.strokeStyle="#eacb77";ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(-2,-30);ctx.lineTo(1,-26);ctx.lineTo(-1,-23);ctx.lineTo(3,-20);ctx.stroke();
+      }
     }
+
+    // Distinct creature heads sit on a little neck above the stick body.
+    ctx.strokeStyle=monsterColor;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,-34);ctx.lineTo(0,-39);ctx.stroke();
+    ctx.fillStyle=headColor;ctx.strokeStyle=ink;ctx.lineWidth=2.2;
+    if (enemy.type==="wolf") {
+      ctx.beginPath();ctx.arc(0,-45+yBob,8,0,Math.PI*2);ctx.fill();ctx.stroke();
+      ctx.fillStyle=headColor;ctx.beginPath();ctx.moveTo(-7,-49+yBob);ctx.lineTo(-11,-59+yBob);ctx.lineTo(-2,-53+yBob);ctx.moveTo(5,-51+yBob);ctx.lineTo(10,-58+yBob);ctx.lineTo(9,-47+yBob);ctx.fill();ctx.stroke();
+      ctx.beginPath();ctx.moveTo(5,-44+yBob);ctx.lineTo(15,-40+yBob);ctx.lineTo(5,-38+yBob);ctx.closePath();ctx.fill();ctx.stroke();
+    } else if (bone) {
+      ctx.beginPath();ctx.arc(0,-45+yBob,8,0,Math.PI*2);ctx.fill();ctx.stroke();
+      ctx.fillStyle="#272727";ctx.beginPath();ctx.ellipse(-3,-45+yBob,1.8,2.7,0,0,Math.PI*2);ctx.ellipse(3,-45+yBob,1.8,2.7,0,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.moveTo(-3,-39+yBob);ctx.lineTo(3,-39+yBob);ctx.stroke();
+    } else if (ghost) {
+      ctx.shadowColor="#75e8ed";ctx.shadowBlur=18;
+      ctx.beginPath();ctx.arc(0,-45+yBob,8,0,Math.PI*2);ctx.fill();ctx.stroke();
+      ctx.fillStyle="#276d79";ctx.beginPath();ctx.ellipse(-3,-46+yBob,1.5,2.3,0,0,Math.PI*2);ctx.ellipse(3,-46+yBob,1.5,2.3,0,0,Math.PI*2);ctx.fill();
+    } else {
+      ctx.beginPath();ctx.arc(0,-45+yBob,8,0,Math.PI*2);ctx.fill();ctx.stroke();
+      const hornColor=enemy.type==="thornling"?"#c3d17a":enemy.type==="crab"?"#e19a63":"#7a573b";
+      ctx.fillStyle=hornColor;ctx.strokeStyle=ink;ctx.lineWidth=1.7;
+      if(enemy.type==="crab"){
+        ctx.beginPath();ctx.moveTo(-6,-49+yBob);ctx.lineTo(-15,-56+yBob);ctx.lineTo(-11,-47+yBob);ctx.lineTo(6,-49+yBob);ctx.lineTo(15,-56+yBob);ctx.lineTo(11,-47+yBob);ctx.fill();ctx.stroke();
+      }else if(enemy.type==="thornling"){
+        ctx.beginPath();ctx.moveTo(-5,-51+yBob);ctx.lineTo(-9,-60+yBob);ctx.lineTo(-1,-53+yBob);ctx.lineTo(3,-52+yBob);ctx.lineTo(9,-60+yBob);ctx.lineTo(7,-50+yBob);ctx.fill();ctx.stroke();
+      }else{
+        ctx.beginPath();ctx.moveTo(-5,-51+yBob);ctx.lineTo(-9,-60+yBob);ctx.lineTo(-1,-53+yBob);ctx.lineTo(4,-52+yBob);ctx.lineTo(10,-60+yBob);ctx.lineTo(7,-50+yBob);ctx.fill();ctx.stroke();
+      }
+      ctx.fillStyle=enemy.type==="dreadwarden"?"#ff8bdf":"#ff6c54";
+      ctx.beginPath();ctx.ellipse(-3,-45+yBob,1.5,2,0,0,Math.PI*2);ctx.ellipse(3,-45+yBob,1.5,2,0,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle="#302222";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-3,-40+yBob);ctx.lineTo(0,-38+yBob);ctx.lineTo(3,-40+yBob);ctx.stroke();
+      ctx.fillStyle="#fff0d4";ctx.fillRect(-1,-39+yBob,1.2,2);
+    }
+    ctx.shadowBlur=0;
     if (enemy.boss || game.width > 700) {
       const barW = enemy.boss ? 50 : 34, barY = enemy.boss ? -55 : -48;
       roundedRect(-barW/2, barY, barW, 5, 3, "#181416dd", "#d4bb8466");
@@ -951,10 +1133,30 @@
       c.fillStyle="#fff0a7"; c.beginPath();c.arc(game.player.x/72*w,h-game.player.y/72*h,3,0,Math.PI*2);c.fill();
     } else {
       c.fillStyle = "#17232a"; c.fillRect(0, 0, w, h);
-      c.strokeStyle = "#75694f"; c.lineWidth = 3;
-      c.beginPath(); c.moveTo(w*.13,h*.2); c.lineTo(w*.55,h*.2); c.lineTo(w*.55,h*.42); c.lineTo(w*.87,h*.42); c.lineTo(w*.87,h*.8); c.lineTo(w*.62,h*.8); c.lineTo(w*.62,h*.64); c.lineTo(w*.28,h*.64); c.lineTo(w*.28,h*.43); c.lineTo(w*.13,h*.43); c.closePath(); c.stroke();
-      game.enemies.forEach(e => { const x=w*(.12+e.x/14*.76), y=h*(.12+e.y/14*.76); c.fillStyle=e.boss?"#f07a65":"#d65d58"; c.beginPath();c.arc(x,y,e.boss?3.5:2,0,Math.PI*2);c.fill(); });
-      c.fillStyle="#f1d17c"; c.beginPath();c.arc(w*.5,h*.65,3.5,0,Math.PI*2);c.fill();
+      const room = roomBounds();
+      const pad=10, mapW=w-pad*2, mapH=h-pad*2;
+      c.fillStyle=zoneData[game.zone].kind==="cave"?"#294d53":"#554d4b";
+      c.fillRect(pad,pad,mapW,mapH);
+      c.strokeStyle="#b59a69";c.lineWidth=3;c.strokeRect(pad,pad,mapW,mapH);
+      c.strokeStyle=zoneData[game.zone].kind==="keep"?"#c68f56":"#9d8764";
+      c.lineWidth=1.5;
+      for(let i=1;i<6;i++) {
+        const x=pad+mapW*i/6;
+        c.beginPath();c.moveTo(x,pad);c.lineTo(x,pad+mapH);c.stroke();
+      }
+      for(let i=1;i<4;i++) {
+        const y=pad+mapH*i/4;
+        c.beginPath();c.moveTo(pad,y);c.lineTo(pad+mapW,y);c.stroke();
+      }
+      for(const [x,y] of [[7,6],[21,6],[7,15],[21,15]]) {
+        c.fillStyle="#8d8a81";c.fillRect(pad+x/room.width*mapW-2,pad+y/room.height*mapH-2,4,4);
+      }
+      game.enemies.forEach(e => {
+        const x=pad+e.x/room.width*mapW, y=pad+e.y/room.height*mapH;
+        c.fillStyle=e.boss?"#ff7666":"#ed625a";c.beginPath();c.arc(x,y,e.boss?3.3:2,0,Math.PI*2);c.fill();
+      });
+      c.fillStyle="#fff0a7";
+      c.beginPath();c.arc(pad+game.player.x/room.width*mapW,pad+game.player.y/room.height*mapH,3,0,Math.PI*2);c.fill();
     }
   }
 
@@ -992,8 +1194,9 @@
     });
     $("#revive-button").addEventListener("click", () => {
       game.player.hp = game.player.maxHp; game.player.mp = game.player.maxMp;
-      game.player.x = game.zone === "world" ? 38 : 6.7;
-      game.player.y = game.zone === "world" ? 44 : 10.1;
+      const bounds = game.zone === "world" ? { width: 72, height: 72 } : roomBounds();
+      game.player.x = game.zone === "world" ? 38 : bounds.width / 2;
+      game.player.y = game.zone === "world" ? 44 : bounds.height - 4;
       game.stopped = false; $("#game-over").classList.add("hidden"); updateHud();
       toast("The hearth's warmth brings you back.");
     });
