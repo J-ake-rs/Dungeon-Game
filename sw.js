@@ -1,4 +1,4 @@
-const CACHE_NAME = "dreadfall-v3";
+const CACHE_NAME = "dreadfall-v5";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -6,6 +6,7 @@ const APP_FILES = [
   "./game.js",
   "./manifest.json",
   "./icon.svg",
+  "./portrait.svg",
   "./app-192.png",
   "./app-512.png",
 ];
@@ -31,8 +32,8 @@ self.addEventListener("fetch", event => {
       const copy = response.clone();
       caches.open(CACHE_NAME).then(cache => cache.put("./index.html", copy));
       return response;
-    }).catch(() => caches.match("./index.html")));
+    }).catch(() => caches.open(CACHE_NAME).then(cache => cache.match("./index.html"))));
     return;
   }
-  event.respondWith(caches.match(request).then(cached => cached || fetch(request)));
+  event.respondWith(caches.open(CACHE_NAME).then(cache => cache.match(request).then(cached => cached || fetch(request))));
 });

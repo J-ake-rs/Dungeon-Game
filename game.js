@@ -56,7 +56,7 @@
     projectiles: [], particles: [], loot: [], props: [], keys: new Set(), joy: { x: 0, y: 0 },
     last: 0, toastTimer: 0, attackCooldown: 0, magicCooldown: 0, potionCooldown: 0,
     coins: 24, potions: 3, xp: 0, level: 1, kills: 0, chestOpen: false,
-    intro: true, stopped: false, shopKeeper: null, target: null, worldReturn: { x: 38, y: 44 }, miniMapBase: null,
+    intro: true, stopped: false, shopKeeper: null, target: null, worldReturn: { x: 38, y: 47 }, miniMapBase: null,
   };
 
   const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
@@ -136,6 +136,8 @@
         { type: "npc", x: 41, y: 36, role: "market", label: "SUNWARD MERCHANT" },
         { type: "npc", x: 58, y: 36, role: "docks", label: "MIREBORN FISHER" },
         { type: "statue", x: 37, y: 38 },
+        { type: "torch", x: 35, y: 45 }, { type: "torch", x: 41, y: 45 }, { type: "torch", x: 38, y: 41 },
+        { type: "chest", x: 35, y: 47 }, { type: "barrel", x: 41, y: 47 },
         { type: "house", x: 34.5, y: 36.5 }, { type: "house", x: 39.5, y: 34.3 },
         { type: "house", x: 41, y: 39 }, { type: "house", x: 35, y: 39.5 },
         { type: "portal", action: "embercrypt", x: 21, y: 51, label: "EMBERCRYPT" },
@@ -648,7 +650,10 @@
     if (d(58,36) < 9 || d(57,55) < 7) return (x + y) % 4 === 0 ? "#426b70" : "#517c78";
     if (d(19,23) < 12) return (x + y) % 4 === 0 ? "#3d6041" : "#506d45";
     if (d(21,51) < 9 || d(37,8) < 8) return (x + y) % 4 === 0 ? "#5d5a58" : "#70665d";
-    if (d(37,35) < 7) return (x + y) % 4 === 0 ? "#777368" : "#93856d";
+    if (d(37,35) < 7 || d(38,44) < 7) {
+      const stones = ["#827c70", "#918878", "#777368", "#a09580", "#706d64"];
+      return stones[((x * 7 + y * 11) % stones.length + stones.length) % stones.length];
+    }
     if (pathAt(x, y)) return (x + y) % 3 === 0 ? "#a8926c" : "#b4a078";
     return (x + y) % 4 === 0 ? "#60784f" : "#6e8558";
   }
@@ -812,30 +817,77 @@
 
   function drawPlayer(player) {
     const p = project(player.x, player.y);
-    const s = renderScale();
-    const bob = Math.sin(performance.now() / 130) * 1.4;
+    const s = renderScale() * 1.25;
+    const bob = Math.sin(performance.now() / 170) * 1.2;
     ctx.save(); ctx.translate(p.x, p.y); ctx.scale(s, s);
     if (player.hit > 0) ctx.globalAlpha = .5 + Math.sin(performance.now() / 30) * .3;
-    ctx.fillStyle = "#11141799"; ctx.beginPath(); ctx.ellipse(0, 0, 16, 6, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#9c3336"; ctx.beginPath(); ctx.moveTo(-4,-30); ctx.lineTo(-21,-14); ctx.lineTo(-18,1); ctx.lineTo(1,-13); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#ce5550"; ctx.beginPath(); ctx.moveTo(-5,-27); ctx.lineTo(-16,-15); ctx.lineTo(-13,-13); ctx.lineTo(-1,-23); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#40332b"; ctx.fillRect(-9,-9,7,10); ctx.fillRect(2,-9,7,10);
-    ctx.fillStyle = "#b8b8b0"; ctx.fillRect(-10,-5,9,6); ctx.fillRect(2,-5,9,6);
-    ctx.fillStyle = "#495762"; ctx.fillRect(-11,-30+bob,22,22);
-    ctx.fillStyle = "#8b9392"; ctx.fillRect(-12,-31+bob,8,7); ctx.fillRect(4,-31+bob,8,7);
-    ctx.fillStyle = "#c5bca4"; ctx.fillRect(-2,-27+bob,4,16);
-    ctx.fillStyle = "#dbb78a"; ctx.beginPath(); ctx.arc(0,-37+bob,9,0,Math.PI*2); ctx.fill();
-    ctx.fillStyle = "#5b3c2c"; ctx.beginPath(); ctx.arc(-1,-40+bob,9,Math.PI,Math.PI*2); ctx.fill();
-    ctx.fillStyle = "#392c29"; ctx.fillRect(-8,-40+bob,16,3);
+    const outline = "#292b2d";
+    const steel = ctx.createLinearGradient(-18, -50, 16, -3);
+    steel.addColorStop(0, "#eee8d8"); steel.addColorStop(.38, "#a9b0ad"); steel.addColorStop(.72, "#657078"); steel.addColorStop(1, "#333c43");
+    const cape = ctx.createLinearGradient(-25, -44, 2, -2);
+    cape.addColorStop(0, "#db6351"); cape.addColorStop(.45, "#a93639"); cape.addColorStop(1, "#66272e");
+    const gold = "#d9b66d";
+    const path = (points, fill, stroke = outline, width = 2) => {
+      ctx.beginPath();
+      points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+      ctx.strokeStyle = stroke; ctx.lineWidth = width; ctx.lineJoin = "round"; ctx.stroke();
+    };
+    ctx.fillStyle = "#10141699"; ctx.beginPath(); ctx.ellipse(0, 0, 22, 7, 0, 0, Math.PI * 2); ctx.fill();
+
+    // The bright cape sits behind the armor and folds into a pointed tail.
+    path([[-7,-51],[-20,-44],[-28,-28],[-22,-20],[-27,-10],[-18,-4],[-7,-15],[3,-43]], cape, "#55282b", 2);
+    ctx.strokeStyle = "#f08a70"; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(-9,-45); ctx.lineTo(-20,-29); ctx.lineTo(-18,-22); ctx.stroke();
+    path([[-11,-10],[-3,-10],[-4,-2],[-13,-1]], "#443a34");
+    path([[4,-10],[12,-10],[14,-2],[5,-1]], "#443a34");
+    path([[-14,-3],[-3,-3],[-2,1],[-14,1]], steel, "#353c40", 1.5);
+    path([[4,-3],[15,-3],[17,1],[5,1]], steel, "#353c40", 1.5);
+
+    // Mail skirt, articulated breastplate, and engraved gold edging.
+    path([[-12,-34],[10,-35],[15,-20],[10,-10],[-9,-10],[-15,-21]], "#4d5860", outline, 2.5);
+    ctx.strokeStyle = "#bec0b6"; ctx.lineWidth = 1.1;
+    for (let i=0;i<5;i++) {
+      ctx.beginPath(); ctx.moveTo(-10+i*4,-16); ctx.lineTo(-9+i*4,-11); ctx.stroke();
+    }
+    path([[-10,-43],[-4,-49],[9,-47],[14,-40],[11,-25],[2,-19],[-10,-25],[-14,-37]], steel, outline, 2.5);
+    path([[-8,-41],[0,-45],[9,-41],[7,-30],[0,-26],[-8,-30]], "#879397", "#3b4143", 1.5);
+    ctx.strokeStyle = gold; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-4,-44); ctx.lineTo(2,-40); ctx.lineTo(-1,-34); ctx.lineTo(5,-30); ctx.stroke();
+    ctx.fillStyle = "#f1d58f"; ctx.beginPath(); ctx.arc(1,-38,2.1,0,Math.PI*2); ctx.fill();
+
+    // Near pauldron and a round, raised kite shield.
+    path([[-13,-42],[-21,-42],[-25,-36],[-22,-28],[-12,-29],[-8,-36]], steel, outline, 2.5);
+    ctx.strokeStyle = gold; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(-17,-36,5,-2.5,1.3); ctx.stroke();
+    ctx.save(); ctx.translate(-20,-27); ctx.rotate(-.16);
+    path([[-8,-9],[0,-13],[9,-8],[8,5],[0,13],[-8,5]], "#8b9694", outline, 2.5);
+    path([[-5,-6],[0,-9],[5,-6],[5,3],[0,8],[-5,3]], "#53666c", "#d9c18a", 1.5);
+    ctx.fillStyle = gold; ctx.beginPath(); ctx.arc(0,-1,2.3,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+
+    // Face, swept hair, and a small steel brow guard.
+    path([[-5,-48],[8,-50],[15,-44],[14,-32],[8,-26],[0,-28],[-6,-35]], "#d5a77f", "#44342d", 2);
+    path([[-7,-39],[-12,-49],[-8,-58],[1,-63],[11,-61],[17,-55],[14,-47],[8,-50],[3,-54],[-1,-46]], "#573a2c", "#332924", 2.5);
+    ctx.strokeStyle = "#8e6443"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(-6,-54); ctx.quadraticCurveTo(1,-60,10,-57); ctx.stroke();
+    ctx.strokeStyle = "#3b2c27"; ctx.lineWidth = 1.7;
+    ctx.beginPath(); ctx.moveTo(6,-43); ctx.lineTo(11,-42); ctx.moveTo(8,-38); ctx.lineTo(12,-38); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(13,-39); ctx.lineTo(15,-37); ctx.lineTo(12,-35); ctx.stroke();
+    ctx.fillStyle = "#3c3028"; ctx.fillRect(11,-47,5,2);
+    ctx.strokeStyle = "#f0e2c6"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-7,-41); ctx.lineTo(-10,-37); ctx.stroke();
+
+    // Gauntlet, crossguard, and a bright tapered blade, aimed toward movement.
     const f = player.facing;
-    const angle = Math.atan2(f.y, f.x);
-    ctx.save(); ctx.translate(9,-22+bob); ctx.rotate(angle);
-    ctx.fillStyle = "#d7d4ca"; ctx.beginPath(); ctx.moveTo(0,-2); ctx.lineTo(26,0); ctx.lineTo(0,2); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#f5e8c5"; ctx.fillRect(0,-1,22,1);
-    ctx.fillStyle = "#c18e4e"; ctx.fillRect(-4,-5,3,10);
+    const angle = Math.atan2((f.x + f.y) * .52, f.x - f.y);
+    ctx.save(); ctx.translate(10,-29+bob); ctx.rotate(angle);
+    ctx.fillStyle = "#4a5355"; ctx.beginPath(); ctx.arc(0,0,5,0,Math.PI*2); ctx.fill(); ctx.strokeStyle = gold; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = "#77513a"; ctx.fillRect(1,-2,9,4);
+    ctx.strokeStyle = "#dfbd74"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(9,-7); ctx.lineTo(11,7); ctx.stroke();
+    path([[10,-2],[36,-1],[49,0],[36,1],[10,2]], steel, "#30383d", 1.4);
+    ctx.strokeStyle = "#fff8df"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(13,-.4); ctx.lineTo(43,0); ctx.stroke();
     if (player.swing > 0) {
-      ctx.strokeStyle = `rgba(255,230,167,${player.swing / .22})`; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(4,0,30,-.85,.85); ctx.stroke();
+      ctx.strokeStyle = `rgba(255,230,167,${player.swing / .22})`; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(7,0,42,-.8,.8); ctx.stroke();
     }
     ctx.restore();
     ctx.restore();
@@ -1020,7 +1072,7 @@
     });
   }
 
-  game.player = { x: 38, y: 44, hp: 100, maxHp: 100, mp: 40, maxMp: 40, damage: 24, facing: { x: 0, y: -1 }, swing: 0, hit: 0 };
+  game.player = { x: 38, y: 47, hp: 100, maxHp: 100, mp: 40, maxMp: 40, damage: 24, facing: { x: 1, y: 0 }, swing: 0, hit: 0 };
   game.props = makeProps("world");
   game.enemies = makeWorldEnemies();
   bindControls();

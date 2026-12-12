@@ -16,12 +16,11 @@
 
       <header class="top-hud">
         <section class="hero-card">
-          <div class="portrait" aria-hidden="true">⚔</div>
+          <div class="portrait-frame"><img class="portrait" src="portrait.svg" alt="The Wanderer, an armored knight"></div>
           <div class="hero-stats">
             <div class="hero-name"><span>THE WANDERER</span><span id="level">LV 1</span></div>
-            <div class="meter health"><span id="health-fill"></span></div>
-            <div class="meter mana"><span id="mana-fill"></span></div>
-            <div class="small-stats"><span id="health-label">100 / 100</span><span id="mana-label">40 / 40</span></div>
+            <div class="meter health"><span id="health-fill"></span><b id="health-label">100 / 100</b></div>
+            <div class="meter mana"><span id="mana-fill"></span><b id="mana-label">40 / 40</b></div>
           </div>
         </section>
         <section class="location-card">
@@ -51,10 +50,18 @@
           <div class="control-hint">DRAG TO MOVE</div>
         </div>
         <div class="right-controls">
-          <button class="action-button bag-button" id="bag-button" title="Inventory">▣<small>BAG</small></button>
-          <button class="action-button potion-button" id="potion-button" title="Drink a potion"><span>✦</span><small>POTION <b id="potion-count">3</b></small></button>
-          <button class="action-button magic-button" id="magic-button" title="Cast a starburst"><span>✧</span><small>ARCANE</small></button>
-          <button class="action-button attack-button" id="attack-button" title="Sword attack"><span>⚔</span><small>STRIKE</small></button>
+          <button class="action-button attack-button" id="attack-button" title="Sword attack" aria-label="Sword attack">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path class="blade" d="m10 36 4-9L34 7l7 7-20 20-9 4z"/><path class="hilt" d="m9 28 11 11M7 34l7 7M32 9l7 7"/></svg><small>STRIKE</small>
+          </button>
+          <button class="action-button magic-button" id="magic-button" title="Cast a starburst" aria-label="Cast a starburst">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M25 3 28 17 42 9 34 22 47 25 33 28 41 41 28 33 25 47 22 33 9 41 17 28 3 25 17 22 9 9 22 17z"/><circle cx="25" cy="25" r="5"/></svg><small>ARCANE</small>
+          </button>
+          <button class="action-button potion-button" id="potion-button" title="Drink a potion" aria-label="Drink a potion">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M18 5h12v8l4 5v21a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4V18l4-5z"/><path class="liquid" d="M14 25h20v14a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4z"/><path class="shine" d="M20 20v16"/></svg><small>POTION <b id="potion-count">3</b></small>
+          </button>
+          <button class="action-button bag-button" id="bag-button" title="Inventory" aria-label="Open inventory">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M11 17h26l3 25H8z"/><path d="M17 18v-5a7 7 0 0 1 14 0v5M20 27a4 4 0 0 0 8 0"/></svg><small>BAG</small>
+          </button>
         </div>
       </section>
 
