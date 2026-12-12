@@ -1,4 +1,4 @@
-const CACHE_NAME = "dreadfall-v5";
+const CACHE_NAME = "dreadfall-v7";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -7,6 +7,7 @@ const APP_FILES = [
   "./manifest.json",
   "./icon.svg",
   "./portrait.svg",
+  "./hero.svg",
   "./app-192.png",
   "./app-512.png",
 ];

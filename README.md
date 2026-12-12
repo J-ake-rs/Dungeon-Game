@@ -10,7 +10,7 @@ Serve this folder over HTTP, then open the local address in a browser. For examp
 python3 -m http.server 8000
 ```
 
-Open `http://localhost:8000`. Move with WASD, arrow keys, or the on-screen joystick. Strike with Space, cast with K, use E (or tap the nearby prompt) to talk/open/enter, press M for the atlas, and I for your pack.
+Open `http://localhost:8000`. Move screen-up with W, screen-left with A, screen-down with S, and screen-right with D. Arrow keys and the on-screen joystick use the same screen directions. Strike with Space, cast with K, use E (or tap the nearby prompt) to talk/open/enter, press M for the atlas, and I for your pack.
 
 ## Install as an app
 

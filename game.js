@@ -3,6 +3,8 @@
 
   const canvas = document.querySelector("#world");
   const ctx = canvas.getContext("2d");
+  const heroSprite = new Image();
+  heroSprite.src = "./hero.svg";
   const mini = document.querySelector("#mini-map");
   const miniCtx = mini.getContext("2d");
   const realmMap = document.querySelector("#realm-map");
@@ -486,14 +488,16 @@
     if (game.toastTimer > 0 && (game.toastTimer -= dt) <= 0) ui.toast.classList.remove("visible");
     const active = !isOverlayOpen() && !game.stopped;
     if (active) {
-      let dx = game.joy.x, dy = game.joy.y;
-      if (game.keys.has("ArrowLeft") || game.keys.has("a")) dx -= 1;
-      if (game.keys.has("ArrowRight") || game.keys.has("d")) dx += 1;
-      if (game.keys.has("ArrowUp") || game.keys.has("w")) dy -= 1;
-      if (game.keys.has("ArrowDown") || game.keys.has("s")) dy += 1;
-      const len = Math.hypot(dx, dy);
-      if (len > 0) {
-        dx /= len; dy /= len;
+      let screenX = game.joy.x, screenY = game.joy.y;
+      if (game.keys.has("ArrowLeft") || game.keys.has("a")) screenX -= 1;
+      if (game.keys.has("ArrowRight") || game.keys.has("d")) screenX += 1;
+      if (game.keys.has("ArrowUp") || game.keys.has("w")) screenY -= 1;
+      if (game.keys.has("ArrowDown") || game.keys.has("s")) screenY += 1;
+      const inputLength = Math.hypot(screenX, screenY);
+      if (inputLength > 0) {
+        if (inputLength > 1) { screenX /= inputLength; screenY /= inputLength; }
+        const dx = (screenX + screenY / .52) / 2;
+        const dy = (screenY / .52 - screenX) / 2;
         const speed = (game.zone === "world" ? 5.2 : 3.25) * dt;
         const edge = game.zone === "world" ? 70 : 13;
         p.x = clamp(p.x + dx * speed, .5, edge);
@@ -817,77 +821,28 @@
 
   function drawPlayer(player) {
     const p = project(player.x, player.y);
-    const s = renderScale() * 1.25;
-    const bob = Math.sin(performance.now() / 170) * 1.2;
+    const s = renderScale() * .9;
+    const bob = Math.sin(performance.now() / 170) * .8;
     ctx.save(); ctx.translate(p.x, p.y); ctx.scale(s, s);
     if (player.hit > 0) ctx.globalAlpha = .5 + Math.sin(performance.now() / 30) * .3;
-    const outline = "#292b2d";
-    const steel = ctx.createLinearGradient(-18, -50, 16, -3);
-    steel.addColorStop(0, "#eee8d8"); steel.addColorStop(.38, "#a9b0ad"); steel.addColorStop(.72, "#657078"); steel.addColorStop(1, "#333c43");
-    const cape = ctx.createLinearGradient(-25, -44, 2, -2);
-    cape.addColorStop(0, "#db6351"); cape.addColorStop(.45, "#a93639"); cape.addColorStop(1, "#66272e");
-    const gold = "#d9b66d";
-    const path = (points, fill, stroke = outline, width = 2) => {
-      ctx.beginPath();
-      points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
-      ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
-      ctx.strokeStyle = stroke; ctx.lineWidth = width; ctx.lineJoin = "round"; ctx.stroke();
-    };
-    ctx.fillStyle = "#10141699"; ctx.beginPath(); ctx.ellipse(0, 0, 22, 7, 0, 0, Math.PI * 2); ctx.fill();
-
-    // The bright cape sits behind the armor and folds into a pointed tail.
-    path([[-7,-51],[-20,-44],[-28,-28],[-22,-20],[-27,-10],[-18,-4],[-7,-15],[3,-43]], cape, "#55282b", 2);
-    ctx.strokeStyle = "#f08a70"; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.moveTo(-9,-45); ctx.lineTo(-20,-29); ctx.lineTo(-18,-22); ctx.stroke();
-    path([[-11,-10],[-3,-10],[-4,-2],[-13,-1]], "#443a34");
-    path([[4,-10],[12,-10],[14,-2],[5,-1]], "#443a34");
-    path([[-14,-3],[-3,-3],[-2,1],[-14,1]], steel, "#353c40", 1.5);
-    path([[4,-3],[15,-3],[17,1],[5,1]], steel, "#353c40", 1.5);
-
-    // Mail skirt, articulated breastplate, and engraved gold edging.
-    path([[-12,-34],[10,-35],[15,-20],[10,-10],[-9,-10],[-15,-21]], "#4d5860", outline, 2.5);
-    ctx.strokeStyle = "#bec0b6"; ctx.lineWidth = 1.1;
-    for (let i=0;i<5;i++) {
-      ctx.beginPath(); ctx.moveTo(-10+i*4,-16); ctx.lineTo(-9+i*4,-11); ctx.stroke();
+    if (heroSprite.complete && heroSprite.naturalWidth) {
+      ctx.drawImage(heroSprite, -36, -82 + bob, 72, 82);
     }
-    path([[-10,-43],[-4,-49],[9,-47],[14,-40],[11,-25],[2,-19],[-10,-25],[-14,-37]], steel, outline, 2.5);
-    path([[-8,-41],[0,-45],[9,-41],[7,-30],[0,-26],[-8,-30]], "#879397", "#3b4143", 1.5);
-    ctx.strokeStyle = gold; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(-4,-44); ctx.lineTo(2,-40); ctx.lineTo(-1,-34); ctx.lineTo(5,-30); ctx.stroke();
-    ctx.fillStyle = "#f1d58f"; ctx.beginPath(); ctx.arc(1,-38,2.1,0,Math.PI*2); ctx.fill();
 
-    // Near pauldron and a round, raised kite shield.
-    path([[-13,-42],[-21,-42],[-25,-36],[-22,-28],[-12,-29],[-8,-36]], steel, outline, 2.5);
-    ctx.strokeStyle = gold; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(-17,-36,5,-2.5,1.3); ctx.stroke();
-    ctx.save(); ctx.translate(-20,-27); ctx.rotate(-.16);
-    path([[-8,-9],[0,-13],[9,-8],[8,5],[0,13],[-8,5]], "#8b9694", outline, 2.5);
-    path([[-5,-6],[0,-9],[5,-6],[5,3],[0,8],[-5,3]], "#53666c", "#d9c18a", 1.5);
-    ctx.fillStyle = gold; ctx.beginPath(); ctx.arc(0,-1,2.3,0,Math.PI*2); ctx.fill();
-    ctx.restore();
-
-    // Face, swept hair, and a small steel brow guard.
-    path([[-5,-48],[8,-50],[15,-44],[14,-32],[8,-26],[0,-28],[-6,-35]], "#d5a77f", "#44342d", 2);
-    path([[-7,-39],[-12,-49],[-8,-58],[1,-63],[11,-61],[17,-55],[14,-47],[8,-50],[3,-54],[-1,-46]], "#573a2c", "#332924", 2.5);
-    ctx.strokeStyle = "#8e6443"; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(-6,-54); ctx.quadraticCurveTo(1,-60,10,-57); ctx.stroke();
-    ctx.strokeStyle = "#3b2c27"; ctx.lineWidth = 1.7;
-    ctx.beginPath(); ctx.moveTo(6,-43); ctx.lineTo(11,-42); ctx.moveTo(8,-38); ctx.lineTo(12,-38); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(13,-39); ctx.lineTo(15,-37); ctx.lineTo(12,-35); ctx.stroke();
-    ctx.fillStyle = "#3c3028"; ctx.fillRect(11,-47,5,2);
-    ctx.strokeStyle = "#f0e2c6"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-7,-41); ctx.lineTo(-10,-37); ctx.stroke();
-
-    // Gauntlet, crossguard, and a bright tapered blade, aimed toward movement.
     const f = player.facing;
     const angle = Math.atan2((f.x + f.y) * .52, f.x - f.y);
-    ctx.save(); ctx.translate(10,-29+bob); ctx.rotate(angle);
-    ctx.fillStyle = "#4a5355"; ctx.beginPath(); ctx.arc(0,0,5,0,Math.PI*2); ctx.fill(); ctx.strokeStyle = gold; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.fillStyle = "#77513a"; ctx.fillRect(1,-2,9,4);
-    ctx.strokeStyle = "#dfbd74"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(9,-7); ctx.lineTo(11,7); ctx.stroke();
-    path([[10,-2],[36,-1],[49,0],[36,1],[10,2]], steel, "#30383d", 1.4);
-    ctx.strokeStyle = "#fff8df"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(13,-.4); ctx.lineTo(43,0); ctx.stroke();
+    ctx.save(); ctx.translate(5,-45+bob); ctx.rotate(angle);
+    ctx.fillStyle = "#596367"; ctx.beginPath(); ctx.arc(0,0,4,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle = "#d9bb76"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(4,-6); ctx.lineTo(6,6); ctx.stroke();
+    ctx.fillStyle = "#74513a"; ctx.fillRect(4,-1.5,7,3);
+    ctx.beginPath(); ctx.moveTo(11,-1.7); ctx.lineTo(35,-1); ctx.lineTo(47,0); ctx.lineTo(35,1); ctx.lineTo(11,1.7); ctx.closePath();
+    const blade = ctx.createLinearGradient(10,-2,10,2);
+    blade.addColorStop(0,"#f1efe4"); blade.addColorStop(.5,"#b8c2c1"); blade.addColorStop(1,"#65747a");
+    ctx.fillStyle = blade; ctx.fill(); ctx.strokeStyle = "#374147"; ctx.lineWidth = 1; ctx.stroke();
+    ctx.strokeStyle = "#fff8df"; ctx.lineWidth = .7; ctx.beginPath(); ctx.moveTo(13,-.5); ctx.lineTo(42,0); ctx.stroke();
     if (player.swing > 0) {
-      ctx.strokeStyle = `rgba(255,230,167,${player.swing / .22})`; ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.arc(7,0,42,-.8,.8); ctx.stroke();
+      ctx.strokeStyle = `rgba(255,230,167,${player.swing / .22})`; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(7,0,39,-.8,.8); ctx.stroke();
     }
     ctx.restore();
     ctx.restore();
